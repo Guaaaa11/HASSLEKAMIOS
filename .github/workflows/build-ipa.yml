@@ -8,7 +8,10 @@ on:
 jobs:
   build:
     # 没有 Mac 也能出包：GitHub 的 macOS runner 自带 Xcode
-    runs-on: macos-14
+    # macos-14 在本账号返回 "configuration not supported"；macos-15 是 arm64 池，排队极慢
+    # macos-15-intel 是 x64 池，先试它
+    runs-on: macos-15-intel
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
