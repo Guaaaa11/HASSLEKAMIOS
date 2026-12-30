@@ -8,10 +8,19 @@ on:
 jobs:
   build:
     # 没有 Mac 也能出包：GitHub 的 macOS runner 自带 Xcode
-    runs-on: macos-15
+    # macos-15 排队太久时退回 macos-14（机器池更大），并自动选最新 Xcode 16
+    runs-on: macos-14
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app || true
+          XCODE=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$XCODE" ]; then XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1); fi
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
+          xcodebuild -version
 
       - name: Toolchain info
         run: |
