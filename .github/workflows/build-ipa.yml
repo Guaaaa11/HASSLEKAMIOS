@@ -8,7 +8,6 @@ on:
 jobs:
   build:
     # 没有 Mac 也能出包：GitHub 的 macOS runner 自带 Xcode
-    # macos-15 排队太久时退回 macos-14（机器池更大），并自动选最新 Xcode 16
     runs-on: macos-14
     steps:
       - name: Checkout
@@ -26,8 +25,11 @@ jobs:
         run: |
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
+          xcodebuild -list -project HassleKam.xcodeproj
 
       - name: Build (unsigned)
+        id: build
+        continue-on-error: true
         run: |
           set -o pipefail
           xcodebuild \
@@ -40,7 +42,32 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee build.log
+
+      # 把编译错误写进 workflow summary（公开仓库不登录也能在运行页看到），方便远程定位
+      - name: Summarize build result
+        if: always()
+        run: |
+          {
+            echo "### xcodebuild 结果：${{ steps.build.outcome }}"
+            echo ""
+            if [ -f build.log ]; then
+              echo '```'
+              grep -nE "error:|The following build commands failed|BUILD FAILED|Command .* failed" build.log | head -60
+              echo '```'
+              echo ""
+              echo "#### 日志末尾 40 行"
+              echo '```'
+              tail -n 40 build.log
+              echo '```'
+            else
+              echo "没有 build.log"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Fail if build failed
+        if: steps.build.outcome != 'success'
+        run: exit 1
 
       - name: Package unsigned IPA
         run: |
